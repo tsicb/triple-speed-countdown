@@ -106,6 +106,8 @@
     .theme-options button[aria-pressed="true"] { outline:3px solid #80beff; outline-offset:2px; }
     @media(max-width:600px) { h1 { margin:36px 0 0; } .timer { font-size:min(25vw,40vh); } }
     @media(max-height:420px) and (orientation:landscape) { main { gap:5px; padding:8px 20px; } h1 { font-size:24px; } .buttons { margin-top:0; } .buttons button { padding:6px; } }
+    #status.cheer{background:#ffdc45;color:#101c39;font-size:clamp(22px,5vmin,65px);font-weight:950;border-radius:.28em;padding:0 .55em;letter-spacing:.04em}
+    #support{display:block;margin:10px auto}
   </style>
 </head>
 <body>
@@ -148,6 +150,7 @@
     </div>
     <div class="modal-section sound-row">
       <span class="setting-title">終了音</span>
+      <button id="support" class="sound-button" type="button" aria-pressed="false">残り実時間20秒で援護解禁：OFF</button>
       <button id="sound" class="sound-button" type="button" aria-pressed="true">♪ 終了音：ON</button>
     </div>
     <div class="modal-section">
@@ -205,7 +208,14 @@
         const n = Math.max(0, Math.ceil(value - 1e-8));
         return Math.floor(n / 60) + '分' + String(n % 60).padStart(2, '0') + '秒';
       }
+      const support=$('support');
       function render() {
+        const cheer = running && support.getAttribute('aria-pressed')==='true' && remaining<=20*speed && remaining>0;
+        if (cheer !== status.classList.contains('cheer') || (cheer && status.textContent!=='全チーム 援護解禁！')) {
+          status.classList.toggle('cheer',cheer);
+          if(cheer) status.textContent='全チーム 援護解禁！';
+          else if(remaining>0) setStatus();
+        }
         display.textContent = formatTime(remaining);
         display.classList.toggle('long', display.textContent.length > 5);
         panel.classList.toggle('warning', started && remaining > 10 && remaining <= 30);
@@ -378,6 +388,7 @@
         } catch (_) { alert('ブラウザの全画面表示（F11）をご利用ください。'); }
       });
       document.addEventListener('fullscreenchange', () => {
+        start.focus();
         const label = document.fullscreenElement ? '全画面を解除' : '全画面表示';
         fullscreen.title = label;
         fullscreen.setAttribute('aria-label', label);
@@ -396,7 +407,7 @@
       settingsOpen.addEventListener('click', () => settingsDialog.showModal());
       $('settingsX').addEventListener('click', () => settingsDialog.close());
       $('settingsClose').addEventListener('click', () => settingsDialog.close());
-      settingsDialog.addEventListener('close', () => settingsOpen.focus());
+      settingsDialog.addEventListener('close', () => start.focus());
       settingsDialog.addEventListener('click', (event) => {
         if (event.target !== settingsDialog) return;
         const rect = settingsDialog.getBoundingClientRect();
@@ -409,7 +420,13 @@
       speed1.addEventListener('click', () => switchSpeed(1));
       speed3.addEventListener('click', () => switchSpeed(3));
       start.addEventListener('click', toggle);
-      reset.addEventListener('click', restart);
+      reset.addEventListener('click', () => { restart(); start.focus(); });
+      support.addEventListener('click',()=>{
+        const on=support.getAttribute('aria-pressed')!=='true';
+        support.setAttribute('aria-pressed',String(on));
+        support.textContent='残り実時間20秒で援護解禁：'+(on?'ON':'OFF');
+        render();
+      });
       soundButton.addEventListener('click', () => {
         soundOn = !soundOn;
         soundButton.setAttribute('aria-pressed', String(soundOn));
