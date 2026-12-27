@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集団ジェスチャー｜演者用</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c1930;color:white;font:600 clamp(16px,2.3vmin,32px)/1.45 "Yu Gothic","Meiryo",sans-serif;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:3vmin 4vw;gap:2vmin}header,footer,.row{display:flex;align-items:center;gap:1.2vw;flex-wrap:wrap}header{border-bottom:1px solid #55637a;padding-bottom:2vmin}#code{font-size:1.55em;color:#ffdc54}#clock{margin-left:auto;font-variant-numeric:tabular-nums}button,select,input{background:#1c3150;color:white;border:1px solid #617799;border-radius:.55em;font:inherit;padding:.5em .85em}button,select{cursor:pointer}button:hover{border-color:white}button:disabled{opacity:.35;cursor:default}#go,#next{background:#ffdc54;color:#0c1930;border-color:transparent;font-weight:900}main{min-height:0;display:grid;place-items:center;overflow:auto}#setup{max-width:890px}h1{font-size:clamp(28px,5vmin,68px);margin:0 0 .4em}.row{margin:.85em 0}input[type=number]{width:5.4em}input[type=checkbox]{width:1.2em;height:1.2em;vertical-align:middle}#prompt{font-weight:900;text-align:center;line-height:1.27;white-space:pre;width:100%;letter-spacing:.015em}#message{color:#97ddeb}#reset{margin-left:auto}footer{justify-content:center}small{color:#becde0}body.live main{overflow:hidden}[hidden]{display:none!important}#file{max-width:100%}
+</style>
+<header><span id="code">演者用</span><span id="state"></span><span id="clock"></span><button id="full">全画面</button></header>
+<main id="stage"><section id="setup">
+<h1>ジェスチャーゲーム</h1>
+<div id="upload" hidden>お題データを選択（JSON）<br><input type="file" id="file" accept=".json"></div>
+<div class="row"><label>出番 <select id="round"></select></label>
+<label>表示時間 <input type="number" id="minutes" min="0" max="999" value="7"> 分</label>
+<label><input type="number" id="seconds" min="0" max="59" value="0"> 秒</label>
+<select id="speed" aria-label="速度"><option value="3">3倍速</option><option value="1">1倍速</option></select></div>
+<label id="swapBox" hidden><input id="swap" type="checkbox"> 3人用に中盤7問目を予備5に差し替える</label>
+<p id="message" role="status"></p><small>投影側と時間・倍率を合わせ、「スタート！」でスペース。<br>正解・パスは A、誤送りは ←。終了は投影側の合図を優先。</small>
+</section><div id="prompt" hidden></div></main>
+<footer><button id="go">開始（Space）</button><button id="back" hidden>← 戻る</button><button id="next" hidden>次のお題（A）</button><button id="reset" hidden>終了・設定へ</button></footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let deck=/*DATA*/null;
+const phases=['序','中','終','予'];
+const ids=Array.from({length:6},(_,k)=>[6,8,6,5].flatMap((n,i)=>Array.from({length:n},(_,j)=>String(k+1)+phases[i]+(j+1)))).flat();
+function valid(x){return Array.isArray(x)&&x.length===150&&x.every((r,i)=>Array.isArray(r)&&r[0]===ids[i]&&typeof r[1]==='string'&&r[1].trim())}
+let mode='ready',pool=[],historyList=[],total,left,rate,anchor,waiting=false,last=-Infinity;
+for(let k=1;k<=6;k++)$('round').add(new Option(k+'番手',k));
+$('upload').hidden=valid(deck);
+$('file').onchange=async()=>{
+ try{deck=JSON.parse(await $('file').files[0].text())}catch{deck=null}
+ ready();
+};
+function format(t){const v=Math.ceil(Math.max(0,t));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
+function ready(){
+ if(mode!=='ready')return;
+ const m=$('minutes'),s=$('seconds');
+ total=m.valueAsNumber*60+s.valueAsNumber;rate=Number($('speed').value);
+ $('swapBox').hidden=$('round').value!=='4';
+ $('go').disabled=!valid(deck)||!m.validity.valid||!s.validity.valid||!(total>0);
+ $('message').textContent=!valid(deck)?'照合番号とお題の150問を読み込んでください':$('go').disabled?'時間を確認してください':(($('round').value==='4'&&$('swap').checked)?'差替済み・24問':'25問のセットを準備済み')+'　／　実時間 '+Math.round(total/rate*10)/10+'秒';
+ $('clock').textContent=$('go').disabled?'':format(total)+' ×'+rate;
+}
+for(const id of ['round','minutes','seconds','speed','swap'])$(id).oninput=ready;
+function remaining(){return Math.max(0,left-(mode==='live'?(performance.now()-anchor)*rate/1000:0))}
+function phase(){let t=remaining();return t<=total*2/7?2:t<=total*5/7?1:0}
+function choose(){
+ const i=phase(),used=new Set(historyList.map(x=>x[0]));
+ for(const k of [i,3,...Array.from({length:i},(_,j)=>j)]){
+  const item=pool.find(x=>x[0][1]===phases[k]&&!used.has(x[0]));
+  if(item)return item;
+ }
+}
+const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
+function fit(){
+ const e=$('prompt'),stage=$('stage');
+ if(e.hidden)return;
+ const str=e.dataset.raw||'',parts=Array.from(str);
+ const cuts=new Set(segmenter?Array.from(segmenter.segment(str),v=>v.index):[]);
+ let best=0,score=0,lines=str;
+ function inspect(split){
+  const width=Math.max(...split.map(v=>v.length));
+  const size=Math.min(stage.clientWidth/(width*1.06),stage.clientHeight/(split.length*1.31));
+  let value=size;
+  for(let i=1;i<split.length;i++){
+   const pos=split.slice(0,i).join('').length;
+   if(!cuts.has(pos))value*=.78;
+   if(/[ァ-ヿー]$/.test(split[i-1])&&/^[ァ-ヿー]/.test(split[i]))value*=.35;
+   if(split[i-1].length<3)value*=.74;
+   if(/する$/.test(split[i-1]))value*=1.65;
+   if(/^する/.test(split[i]))value*=.65;
+   if(/^[をにがでとのはもへやっゃゅょー！、。]/.test(split[i]))value*=.65;
+   if(/[をにがでとはもへ]$/.test(split[i-1]))value*=1.12;
+   if(split[i].length===1)value*=.7;
+  }
+  if(value>score){score=value;best=size;lines=split.join('\n')}
+ }
+ inspect([str]);
+ for(let i=1;i<parts.length;i++){
+  inspect([str.slice(0,i),str.slice(i)]);
+  for(let j=i+1;j<parts.length;j++)inspect([str.slice(0,i),str.slice(i,j),str.slice(j)]);
+ }
+ e.textContent=lines;e.style.fontSize=Math.floor(best)+'px';
+}
+function show(){
+ const current=historyList.at(-1),done=historyList.length===pool.length;
+ $('code').textContent=waiting?'待機':current[0];
+ $('prompt').dataset.raw=waiting?(done?'全問終了':'次の時間帯まで待機'):current[1];
+ $('next').disabled=mode!=='live'||waiting;
+ $('back').disabled=mode!=='live'||(!waiting&&historyList.length<2);
+ fit();
+}
+function move(back=false,auto=false){
+ if(mode!=='live'||(!auto&&performance.now()-last<350))return;
+ if(back){
+  if(!waiting&&historyList.length<2)return;
+  if(!waiting)historyList.pop();
+  waiting=false;
+ }else{
+  if(waiting&&!auto)return;
+  const item=choose();waiting=!item;
+  if(item)historyList.push(item);
+ }
+ last=performance.now();show();
+}
+function toggle(){
+ if(mode==='ready'){
+  document.activeElement.blur();ready();if($('go').disabled)return;
+  pool=deck.filter(r=>r[0][0]===$('round').value);
+  if($('round').value==='4'&&$('swap').checked){
+   pool=pool.filter(r=>r[0]!=='4予5').map(r=>r[0]==='4中7'?['4中7',deck.find(x=>x[0]==='4予5')[1]]:r);
+  }
+  left=total;historyList=[];waiting=false;last=-Infinity;
+  document.body.classList.add('live');$('setup').hidden=true;
+  for(const id of ['prompt','next','back','reset'])$(id).hidden=false;
+ }else if(mode==='live'){
+  left=remaining();mode='paused';$('go').textContent='再開（Space）';show();tick();return;
+ }
+ anchor=performance.now();mode='live';$('go').textContent='停止（Space）';
+ if(!historyList.length)move(false,true);else show();tick();
+}
+function tick(){
+ if(mode==='ready')return;
+ const t=remaining();$('clock').textContent=format(t);
+ $('state').textContent=mode==='paused'?'一時停止中':!t?'投影側の終了合図を確認':$('round').value+'番手';
+ if(waiting&&mode==='live'&&choose())move(false,true);
+}
+$('go').onclick=toggle;$('next').onclick=()=>move();$('back').onclick=()=>move(true);
+$('reset').onclick=()=>{
+ if(remaining()>0&&!confirm('この出番を終了して設定に戻りますか？'))return;
+ mode='ready';document.body.classList.remove('live');
+ for(const id of ['prompt','next','back','reset'])$(id).hidden=true;
+ $('prompt').textContent='';$('setup').hidden=false;$('go').textContent='開始（Space）';
+ $('code').textContent='演者用';$('state').textContent='';ready();
+};
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{alert('F11で全画面にしてください')}};
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||(e.target.matches('input,select')&&!(e.code==='Space'&&e.target.type==='number')))return;
+ if(!['Space','KeyA','ArrowLeft'].includes(e.code))return;
+ e.preventDefault();if(e.repeat)return;
+ if(e.code==='Space')toggle();else move(e.code==='ArrowLeft');
+});
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>el.blur()));
+window.addEventListener('resize',fit);setInterval(tick,100);ready();
+</script></html>
