@@ -1,55 +1,62 @@
 <!doctype html>
-<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>集団ジェスチャー｜演者用</title>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジェスチャー ｜ 演者用</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0c1930;color:white;font:600 clamp(16px,2.3vmin,32px)/1.45 "Yu Gothic","Meiryo",sans-serif;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;padding:3vmin 4vw;gap:2vmin}header,footer,.row{display:flex;align-items:center;gap:1.2vw;flex-wrap:wrap}header{border-bottom:1px solid #55637a;padding-bottom:2vmin}#code{font-size:1.55em;color:#ffdc54}#clock{margin-left:auto;font-variant-numeric:tabular-nums}button,select,input{background:#1c3150;color:white;border:1px solid #617799;border-radius:.55em;font:inherit;padding:.5em .85em}button,select{cursor:pointer}button:hover{border-color:white}button:disabled{opacity:.35;cursor:default}#go,#next{background:#ffdc54;color:#0c1930;border-color:transparent;font-weight:900}main{min-height:0;display:grid;place-items:center;overflow:auto}#setup{max-width:890px}h1{font-size:clamp(28px,5vmin,68px);margin:0 0 .4em}.row{margin:.85em 0}input[type=number]{width:5.4em}input[type=checkbox]{width:1.2em;height:1.2em;vertical-align:middle}#prompt{font-weight:900;text-align:center;line-height:1.27;white-space:pre;width:100%;letter-spacing:.015em}#message{color:#97ddeb}#reset{margin-left:auto}footer{justify-content:center}small{color:#becde0}body.live main{overflow:hidden}[hidden]{display:none!important}#file{max-width:100%}
+*{box-sizing:border-box}body{--bg:#0a1830;--fg:#fff;--key:#ffda51;background:var(--bg);color:var(--fg);margin:0;font:600 clamp(16px,2.4vmin,32px)/1.4 "Yu Gothic",Meiryo,sans-serif;height:100dvh;display:grid;grid-template-rows:12% 1fr 17%}
+body[data-tone=black]{--bg:black}body[data-tone=yellow]{--bg:black;--fg:#ffdf33}body[data-tone=white]{--bg:white;--fg:#102344;--key:#114bad}
+button,input,select{font:inherit;border:1px solid #8191a7;border-radius:.55em;background:var(--bg);color:inherit;padding:.52em .83em;cursor:pointer}
+button:hover{box-shadow:0 0 0 2px currentColor}button:disabled{opacity:.46}button.primary{background:var(--key);color:var(--bg);border:0;font-weight:900;padding:.65em 1.4em}
+header,footer,#tools,#ready,#actions{display:flex;align-items:center;justify-content:center;gap:1vw}
+header{padding:0 112px;position:relative}#tag{position:absolute;left:3vw;font-size:.9em}#label{font-size:1.45em;color:var(--key);font-weight:900}
+.gear{position:absolute;top:12px;right:12px;width:40px;height:40px;padding:8px;border:0;background:transparent}.gear svg{width:24px;height:24px}#fullscreen{right:60px}
+#ready{flex-direction:column;gap:1.6vh}#actions{flex-wrap:wrap;font-size:.92em}
+main{display:grid;place-items:center;min-height:0;padding:0 3vw;overflow:hidden}
+#stage{width:100%;height:100%;min-height:0;display:grid;place-items:center;overflow:hidden}
+#prompt{font-weight:900;line-height:1.27;text-align:center;width:100%;white-space:pre;letter-spacing:.015em}
+dialog{background:var(--bg);color:var(--fg);border:1px solid #8693aa;border-radius:20px;padding:24px;width:min(500px,96vw);max-height:94dvh;font-size:17px}dialog::backdrop{background:#03081dbb}
+h2{margin:0 0 .6em}fieldset{border:0;margin:0;padding:0}label{display:flex;align-items:center;gap:10px;margin:10px 0}select{margin-left:auto}input[type=number]{width:5em}input[type=checkbox]{width:20px;height:20px;accent-color:#008675}#info{border-block:1px solid #8795aa77;padding:12px 0;font-size:.92em}
+#close{width:100%}#file{width:100%}#tag,#time{font-variant-numeric:tabular-nums}
+.quiet #actions,.quiet #tools{visibility:hidden}.quiet{cursor:none}
+[hidden]{display:none!important}
+@media(max-width:700px),(max-height:500px){header{padding:0 100px 0 10px;justify-content:start}#label{font-size:1em}#tag{position:static}body{grid-template-rows:65px 1fr 120px}#ready{text-align:center;font-size:14px}#actions{font-size:13px}}
 </style>
-<header><span id="code">演者用</span><span id="state"></span><span id="clock"></span><button id="full">全画面</button></header>
-<main id="stage"><section id="setup">
-<h1>ジェスチャーゲーム</h1>
-<div id="upload" hidden>お題データを選択（JSON）<br><input type="file" id="file" accept=".json"></div>
-<div class="row"><label>出番 <select id="round"></select></label>
-<label>表示時間 <input type="number" id="minutes" min="0" max="999" value="7"> 分</label>
-<label><input type="number" id="seconds" min="0" max="59" value="0"> 秒</label>
-<select id="speed" aria-label="速度"><option value="3">3倍速</option><option value="1">1倍速</option></select></div>
-<label id="swapBox" hidden><input id="swap" type="checkbox"> 3人用に中盤7問目を予備5に差し替える</label>
-<p id="message" role="status"></p><small>投影側と時間・倍率を合わせ、「スタート！」でスペース。<br>正解・パスは A、誤送りは ←。終了は投影側の合図を優先。</small>
-</section><div id="prompt" hidden></div></main>
-<footer><button id="go">開始（Space）</button><button id="back" hidden>← 戻る</button><button id="next" hidden>次のお題（A）</button><button id="reset" hidden>終了・設定へ</button></footer>
+<body>
+<header><span id="tag"></span><strong id="label"></strong><span id="time"></span><div id="tools"><button id="settingsOpen" class="gear" type="button" aria-label="設定" aria-haspopup="dialog" title="設定">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="m10 2-.6 2.5-2 .9-2.3-1.3-2 3.5 1.9 1.8-.2 2.3-2.3 1.4 1.3 3.8 2.7-.1 1.7 1.5.3 2.7h4l.6-2.6 2-.9 2.3 1.3 2-3.5-1.9-1.8.2-2.3 2.3-1.4-1.3-3.8-2.7.1-1.7-1.5L14 2Z"/></svg>
+    </button>
+    <button id="fullscreen" class="gear" type="button" aria-label="全画面表示" title="全画面表示"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg></button></div></header>
+<main><div id="stage"><div id="prompt"></div></div></main>
+<footer><div id="ready"><span id="guide">まだ演じずにお待ちください。合図で本番のお題に変わります。</span><button class="primary" id="go">スタート　Space</button></div>
+<div id="actions" hidden><button id="back">← 戻る</button><button class="primary" id="next">次のお題　Space</button><button id="pause">一時停止　P</button><button id="reset">やり直す</button><button id="change">次のチームへ</button></div></footer>
+<dialog id="modal"><h2>表示と進行の設定</h2>
+<div id="upload" hidden>お題 JSON（150問または210問）<input type="file" id="file" accept=".json"></div>
+<fieldset id="settings"><label>出番<select id="round"></select></label>
+<label>表示時間<input type="number" id="minutes" min="0" max="999" value="7" required>分<input type="number" id="seconds" min="0" max="59" value="0" required>秒</label>
+<label>速度<select id="speed"><option value="3">3倍速</option><option value="1">1倍速</option></select></label>
+<label id="swapBox" hidden><input id="swap" type="checkbox">3人用に中盤7問目を予備5に差し替える</label></fieldset>
+<p id="info"></p>
+<label>配色<select id="tone"><option value="navy">ネイビー</option><option value="black">ブラック</option><option value="yellow">黒地に黄色</option><option value="white">ホワイト</option></select></label>
+<label><input id="numbers" type="checkbox">照合番号を表示</label>
+<label><input id="clock" type="checkbox">残り時間の目安を表示</label>
+<p>Space　開始・次のお題　／　←　前のお題<br>P　一時停止・再開（投影側は Space）</p>
+<button id="clear">新しい会に向けて予備履歴を消す</button><p></p>
+<button id="close" class="primary">閉じる</button></dialog>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
 let deck=/*DATA*/null;
 const phases=['序','中','終','予'];
-const ids=Array.from({length:6},(_,k)=>[6,8,6,5].flatMap((n,i)=>Array.from({length:n},(_,j)=>String(k+1)+phases[i]+(j+1)))).flat();
-function valid(x){return Array.isArray(x)&&x.length===150&&x.every((r,i)=>Array.isArray(r)&&r[0]===ids[i]&&typeof r[1]==='string'&&r[1].trim())}
-let mode='ready',pool=[],historyList=[],total,left,rate,anchor,waiting=false,last=-Infinity;
-for(let k=1;k<=6;k++)$('round').add(new Option(k+'番手',k));
-$('upload').hidden=valid(deck);
-$('file').onchange=async()=>{
- try{deck=JSON.parse(await $('file').files[0].text())}catch{deck=null}
- ready();
-};
-function format(t){const v=Math.ceil(Math.max(0,t));return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0')}
-function ready(){
- if(mode!=='ready')return;
- const m=$('minutes'),s=$('seconds');
- total=m.valueAsNumber*60+s.valueAsNumber;rate=Number($('speed').value);
- $('swapBox').hidden=$('round').value!=='4';
- $('go').disabled=!valid(deck)||!m.validity.valid||!s.validity.valid||!(total>0);
- $('message').textContent=!valid(deck)?'照合番号とお題の150問を読み込んでください':$('go').disabled?'時間を確認してください':(($('round').value==='4'&&$('swap').checked)?'差替済み・24問':'25問のセットを準備済み')+'　／　実時間 '+Math.round(total/rate*10)/10+'秒';
- $('clock').textContent=$('go').disabled?'':format(total)+' ×'+rate;
+const ids=Array.from({length:6},(_,k)=>[6,8,6,5].flatMap((n,i)=>Array.from({length:n},(_,j)=>String(k+1)+phases[i]+(j+1)))).flat().concat(Array.from({length:60},(_,i)=>'共'+(i+1)));
+function valid(x){return Array.isArray(x)&&[150,210].includes(x.length)&&x.every((r,i)=>Array.isArray(r)&&r[0]===ids[i]&&typeof r[1]==='string'&&r[1].trim()&&r[1].length<=60)}
+let mode='ready',pool=[],past=[],future=[],common=new Set(),total,rate,left,anchor,last=-Infinity,fade;
+// A tab represents one event. Keep the consumed common IDs across reloads.
+const storageKey='gesture-v2:'+location.pathname;
+function save(){try{sessionStorage.setItem(storageKey,JSON.stringify([...common]))}catch{}}
+function restore(){
+ try{common=new Set(JSON.parse(sessionStorage.getItem(storageKey)||'[]').filter(id=>deck.slice(150).some(r=>r[0]===id)))}catch{common=new Set()}
 }
-for(const id of ['round','minutes','seconds','speed','swap'])$(id).oninput=ready;
-function remaining(){return Math.max(0,left-(mode==='live'?(performance.now()-anchor)*rate/1000:0))}
-function phase(){let t=remaining();return t<=total*2/7?2:t<=total*5/7?1:0}
-function choose(){
- const i=phase(),used=new Set(historyList.map(x=>x[0]));
- for(const k of [i,3,...Array.from({length:i},(_,j)=>j)]){
-  const item=pool.find(x=>x[0][1]===phases[k]&&!used.has(x[0]));
-  if(item)return item;
- }
-}
+if(valid(deck))restore();
+const active=()=>mode!=='ready',modal=$('modal');
 const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('ja',{granularity:'word'}):null;
 function fit(){
  const e=$('prompt'),stage=$('stage');
@@ -81,64 +88,106 @@ function fit(){
  }
  e.textContent=lines;e.style.fontSize=Math.floor(best)+'px';
 }
-function show(){
- const current=historyList.at(-1),done=historyList.length===pool.length;
- $('code').textContent=waiting?'待機':current[0];
- $('prompt').dataset.raw=waiting?(done?'全問終了':'次の時間帯まで待機'):current[1];
- $('next').disabled=mode!=='live'||waiting;
- $('back').disabled=mode!=='live'||(!waiting&&historyList.length<2);
- fit();
+
+for(let i=1;i<=6;i++)$('round').add(new Option(i+'番手',i));
+function settings(){
+ const m=$('minutes'),s=$('seconds'),ok=m.checkValidity()&&s.checkValidity()&&+m.value*60+Number(s.value)>0;
+ if(!active()&&ok){total=+m.value*60+Number(s.value);rate=+$('speed').value}
+ $('swapBox').hidden=$('round').value!=='4';
+ $('close').disabled=!active()&&!ok;
+ $('go').disabled=!valid(deck)||!ok;
+ $('clear').disabled=active()||!common.size;
+ $('info').textContent=!ok?'1秒以上の時間を指定してください':!valid(deck)?'有効なお題を読み込んでください':(($('round').value==='4'&&$('swap').checked)?24:25)+'問のセット ／ 共通予備 残り'+(deck.length-150-common.size)+'問 ／ 実時間 '+Math.round(total/rate*10)/10+'秒';
+ document.body.dataset.tone=$('tone').value;
 }
-function move(back=false,auto=false){
- if(mode!=='live'||(!auto&&performance.now()-last<350))return;
- if(back){
-  if(!waiting&&historyList.length<2)return;
-  if(!waiting)historyList.pop();
-  waiting=false;
- }else{
-  if(waiting&&!auto)return;
-  const item=choose();waiting=!item;
-  if(item)historyList.push(item);
- }
- last=performance.now();show();
-}
-function toggle(){
- if(mode==='ready'){
-  document.activeElement.blur();ready();if($('go').disabled)return;
-  pool=deck.filter(r=>r[0][0]===$('round').value);
-  if($('round').value==='4'&&$('swap').checked){
-   pool=pool.filter(r=>r[0]!=='4予5').map(r=>r[0]==='4中7'?['4中7',deck.find(x=>x[0]==='4予5')[1]]:r);
-  }
-  left=total;historyList=[];waiting=false;last=-Infinity;
-  document.body.classList.add('live');$('setup').hidden=true;
-  for(const id of ['prompt','next','back','reset'])$(id).hidden=false;
- }else if(mode==='live'){
-  left=remaining();mode='paused';$('go').textContent='再開（Space）';show();tick();return;
- }
- anchor=performance.now();mode='live';$('go').textContent='停止（Space）';
- if(!historyList.length)move(false,true);else show();tick();
+function remain(){return mode==='ready'?total:Math.max(0,left-(mode==='live'?(performance.now()-anchor)*rate/1000:0))}
+function phase(){let r=remain();return r<=total*2/7?2:r<=total*5/7?1:0}
+function draw(){
+ const ready=!active(),paused=mode==='paused',item=past.at(-1);
+ $('label').textContent=ready?'例題':paused?'一時停止中':'';
+ $('tag').textContent=ready?$('round').value+'番手':$('numbers').checked?item[0]:'';
+ $('prompt').dataset.raw=ready?'双眼鏡で遠くを見る':item[1];
+ $('ready').hidden=!ready;$('actions').hidden=ready;
+ $('back').disabled=paused||past.length<2;$('next').disabled=paused;
+ $('pause').textContent=paused?'再開　P':'一時停止　P';
+ $('change').textContent=$('round').value==='6'?'全組終了':'次のチームへ';
+ $('settings').disabled=!ready;$('file').disabled=!ready;
+ tick();fit();
 }
 function tick(){
- if(mode==='ready')return;
- const t=remaining();$('clock').textContent=format(t);
- $('state').textContent=mode==='paused'?'一時停止中':!t?'投影側の終了合図を確認':$('round').value+'番手';
- if(waiting&&mode==='live'&&choose())move(false,true);
+ const t=Math.ceil(remain());
+ $('time').textContent=$('clock').checked?String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'):'';
 }
-$('go').onclick=toggle;$('next').onclick=()=>move();$('back').onclick=()=>move(true);
-$('reset').onclick=()=>{
- if(remaining()>0&&!confirm('この出番を終了して設定に戻りますか？'))return;
- mode='ready';document.body.classList.remove('live');
- for(const id of ['prompt','next','back','reset'])$(id).hidden=true;
- $('prompt').textContent='';$('setup').hidden=false;$('go').textContent='開始（Space）';
- $('code').textContent='演者用';$('state').textContent='';ready();
+function wake(){
+ clearTimeout(fade);document.body.classList.remove('quiet');
+ if(mode==='live'&&!modal.open)fade=setTimeout(()=>document.body.classList.add('quiet'),2400);
+}
+function choose(){
+ const i=phase(),used=new Set(past.map(r=>r[0]));
+ const find=k=>pool.find(r=>r[0][1]===phases[k]&&!used.has(r[0]));
+ let item=find(i)||find(3);
+ for(let j=0;j<i&&!item;j++)item=find(j);
+ if(!item)item=deck.slice(150).find(r=>!common.has(r[0]));
+ for(let j=2;j>i&&!item;j--)item=find(j);
+ if(item)return item;
+ // Cycle the least recently used local card only after exhausting all stock.
+ const recent=new Map(past.map((r,j)=>[r[0],j]));
+ return [...pool].sort((a,b)=>recent.get(a[0])-recent.get(b[0]))[0];
+}
+function move(back=false){
+ if(modal.open||mode==='paused'||performance.now()-last<500)return;
+ if(!active()){
+  if(back||$('go').disabled)return;
+  pool=deck.filter(r=>r[0][0]===$('round').value);
+  if($('round').value==='4'&&$('swap').checked)
+   pool=pool.filter(r=>r[0]!=='4予5').map(r=>r[0]==='4中7'?['4中7',deck.find(r=>r[0]==='4予5')[1]]:r);
+  left=total;anchor=performance.now();mode='live';
+ }
+ if(back){
+  if(past.length<2)return;
+  future.push({item:past.pop(),phase:phase()});
+ }else{
+  const redo=future.pop();
+  if(redo&&redo.phase!==phase())future=[];
+  const item=redo&&redo.phase===phase()?redo.item:choose();
+  if(item[0][0]==='共'){common.add(item[0]);save()}
+  past.push(item);
+ }
+ last=performance.now();draw();
+ if(!back){clearTimeout(fade);document.body.classList.add('quiet')}else wake()
+}
+function pause(){
+ if(!active())return;
+ if(mode==='live'){left=remain();mode='paused'}else{anchor=performance.now();mode='live'}
+ draw();wake();
+}
+function end(next){
+ const k=+$('round').value;
+ if((!next||remain()>0)&&!confirm(next?'この出番を終了しますか？':'この出番を最初からやり直しますか？'))return;
+ if(next)$('round').value=k%6+1;
+ mode='ready';past=[];future=[];last=performance.now();
+ $('settings').disabled=false;settings();draw();wake();
+}
+$('file').onchange=async()=>{
+ try{const data=JSON.parse(await $('file').files[0].text());if(!valid(data))throw Error();deck=data;restore()}catch{alert('JSONの内容を確認してください')}
+ settings();
 };
-$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{alert('F11で全画面にしてください')}};
+$('clear').onclick=()=>{if(confirm('新しい会として共通予備を全て未使用に戻しますか？'))common.clear();save();settings()};
+$('go').onclick=$('next').onclick=()=>move();
+$('back').onclick=()=>move(true);$('pause').onclick=pause;
+$('change').onclick=()=>end(true);$('reset').onclick=()=>end(false);
+$('settingsOpen').onclick=()=>{settings();modal.showModal();wake()};
+modal.oninput=settings;
+modal.oncancel=e=>{if($('close').disabled)e.preventDefault()};
+$('close').onclick=()=>modal.close();
+modal.onclose=()=>{document.activeElement.blur();settings();draw();wake()};
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{alert('F11で全画面にしてください')}};
 document.addEventListener('keydown',e=>{
- if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing||(e.target.matches('input,select')&&!(e.code==='Space'&&e.target.type==='number')))return;
- if(!['Space','KeyA','ArrowLeft'].includes(e.code))return;
+ if(modal.open||e.ctrlKey||e.altKey||e.metaKey||!['Space','KeyP','ArrowLeft'].includes(e.code))return;
  e.preventDefault();if(e.repeat)return;
- if(e.code==='Space')toggle();else move(e.code==='ArrowLeft');
+ if(e.code==='KeyP')pause();else move(e.code==='ArrowLeft');
 });
-document.querySelectorAll('input,select').forEach(el=>el.addEventListener('change',()=>el.blur()));
-window.addEventListener('resize',fit);setInterval(tick,100);ready();
-</script></html>
+document.addEventListener('pointermove',wake);document.addEventListener('pointerdown',wake);
+window.addEventListener('resize',fit);setInterval(tick,150);
+$('upload').hidden=valid(deck);settings();draw();if(!valid(deck))$('settingsOpen').click();
+</script></body></html>
